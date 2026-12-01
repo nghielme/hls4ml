@@ -68,17 +68,10 @@ class BambuWriter(Writer):
 
         if write_txt_file:
             h_file.write('#ifndef __SYNTHESIS__\n')
-            # `static` (internal linkage) so each translation unit that
-            # includes this weight header gets its own private copy. With
-            # the BambuAccelerator wrapper inlining the layer pipeline,
-            # both myproject.cpp and myproject_float.cpp include
-            # parameters.h; without `static` they collide at link time
-            # ("multiple definition of `w2'").
-            h_file.write('static ' + var.definition_cpp() + ';\n')
+            h_file.write(var.definition_cpp() + ';\n')
             h_file.write('#else\n')
-            h_file.write('static const ' + var.definition_cpp() + ' = {')
-        else:
-            h_file.write(var.definition_cpp() + ' = {')
+
+        h_file.write(var.definition_cpp() + ' = {')
 
         # fill c++ array.
         # not including internal brackets for multidimensional case
@@ -158,12 +151,6 @@ class BambuWriter(Writer):
             # not supported).
             return f'//#pragma HLS STREAM variable={variable.name} depth={depth}'
 
-    # weights/biases are `static const` (ROMs) since the const-propagation
-    # change; Bambu's `__bambu_csroa_partition__(void*, ...)` intrinsic has no
-    # const overload, so an active ARRAY_PARTITION on them is a hard compile
-    # error. Keep those commented regardless of USE_BAMBU_ARRAY_PARTITION.
-    _CONST_ARRAY_VARIABLES_RE = re.compile(r'variable\s*=\s*(weights|biases)\b', re.IGNORECASE)
-
     @classmethod
     def _rewrite_array_partition_pragmas(cls, header_path):
         enable_array_partition = cls._should_emit_array_partition_pragma()
@@ -174,7 +161,7 @@ class BambuWriter(Writer):
                 match = cls._ARRAY_PARTITION_PRAGMA_RE.match(line)
                 if match:
                     indent, pragma = match.groups()
-                    if enable_array_partition and not cls._CONST_ARRAY_VARIABLES_RE.search(pragma):
+                    if enable_array_partition:
                         rewritten.append(f'{indent}{pragma}\n')
                     else:
                         rewritten.append(f'{indent}//{pragma}\n')
@@ -222,12 +209,18 @@ class BambuWriter(Writer):
         any sub-function call in the top-function body, so they live in the
         same block as the layer calls.
         """
+        from hls4ml.backends.bambu.bambu_types import BambuInplaceStreamVariableDefinition
+
         model_inputs = model.get_input_variables()
         model_outputs = model.get_output_variables()
         out = ''
         for layer in model.get_layers():
             for var in layer.get_variables():
                 if var in model_inputs or var in model_outputs:
+                    continue
+                # A local reference to a channel becomes a slot holding its address, which bambu
+                # rejects: the calls use the original stream instead of declaring the alias.
+                if isinstance(var, BambuInplaceStreamVariableDefinition):
                     continue
                 def_cpp = var.definition_cpp()
                 if def_cpp is None:
@@ -237,10 +230,25 @@ class BambuWriter(Writer):
                     if self._should_emit_array_partition_pragma():
                         out += f'{indent}{self._make_array_pragma(var)}\n'
                     out += '\n'
+            # Weight partitions requested by TransformTypes (block partition of the Resource kernels)
+            for weight in layer.get_weights():
+                if getattr(weight, 'pragma', None) and self._should_emit_array_partition_pragma():
+                    out += f'{indent}{self._make_array_pragma(weight)}\n'
         return out
 
     def _emit_layer_calls(self, model, indent='    '):
         """Emit the per-layer `function_cpp` calls."""
+        from hls4ml.backends.bambu.bambu_types import BambuInplaceStreamVariableDefinition
+
+        model_inputs = model.get_input_variables()
+        model_outputs = model.get_output_variables()
+        aliases = {}  # in-place streams (Flatten/Reshape) -> stream they stand for
+        for layer in model.get_layers():
+            for var in layer.get_variables():
+                if var in model_inputs or var in model_outputs:
+                    continue
+                if isinstance(var, BambuInplaceStreamVariableDefinition):
+                    aliases[var.name] = aliases.get(var.input_var.name, var.input_var.name)
         out = ''
         for layer in model.get_layers():
             func = layer.get_attr('function_cpp', None)
@@ -248,6 +256,7 @@ class BambuWriter(Writer):
                 continue
             if not isinstance(func, (list, set)):
                 func = [func]
+            func = [re.sub(r'\b\w+\b', lambda m: aliases.get(m.group(0), m.group(0)), f) for f in func]
             if len(func) == 1:
                 out += f'{indent}{func[0]} // {layer.name}\n'
             else:

@@ -25,6 +25,7 @@ if [ -z "$MOUNT_DIR" ] && command -v "$APPIMAGE" >/dev/null 2>&1; then
     MOUNT_PID=$!
 
     for _ in {1..100}; do
+        if ! kill -0 "$MOUNT_PID" 2>/dev/null; then break; fi
         if [ -s "$TMPINFO" ]; then
             MOUNT_DIR=$(sed -n '1p' "$TMPINFO" | tr -d '\r\n')
             if [ -d "$MOUNT_DIR" ]; then break; fi
@@ -52,16 +53,29 @@ fi
 
 # Locate clang++-16 — required, no fallback to g++
 CC=""
+PANDA_INCLUDE=""
 if [ -n "$MOUNT_DIR" ]; then
+    PANDA_INCLUDE="$MOUNT_DIR/usr/include/panda"
     for candidate in \
         "$MOUNT_DIR/usr/compilers/clang-16/bin/clang++-16" \
         "$MOUNT_DIR/usr/bin/clang++-16"
     do
         if [ -x "$candidate" ]; then CC="$candidate"; break; fi
     done
+else
+    CC="$(command -v clang++-16 || true)"
+    if [ -n "${BAMBU_HLS:-}" ]; then
+        PANDA_INCLUDE="$BAMBU_HLS/include/panda"
+    elif BIN_PATH="$(command -v "$APPIMAGE")"; then
+        PANDA_INCLUDE="$(dirname "$(dirname "$(readlink -f "$BIN_PATH")")")/include/panda"
+    fi
 fi
 if [ -z "$CC" ]; then
-    echo "ERROR: Bambu clang++-16 not found. Set BAMBU_SQUASHFS_ROOT or ensure bambu AppImage is on PATH." >&2
+    echo "ERROR: Bambu clang++-16 not found. Set BAMBU_SQUASHFS_ROOT, put the bambu AppImage or clang++-16 on PATH." >&2
+    exit 1
+fi
+if [ ! -d "$PANDA_INCLUDE" ]; then
+    echo "ERROR: Bambu headers not found (${PANDA_INCLUDE:-no path}). Set BAMBU_HLS or put bambu on PATH." >&2
     exit 1
 fi
 
@@ -82,7 +96,7 @@ if echo "" | $CC -Werror -fsyntax-only -fno-gnu-unique -xc++ - -o /dev/null &>/d
 fi
 
 LDFLAGS=""
-INCFLAGS="-isystem ${MOUNT_DIR}/usr/include/panda"
+INCFLAGS="-isystem ${PANDA_INCLUDE}"
 PROJECT="myproject"
 LIB_STAMP="mystamp"
 BASEDIR="$(cd "$(dirname "$0")" && pwd)"
@@ -91,7 +105,7 @@ WEIGHTS_DIR="\"${BASEDIR}/firmware/weights\""
 $CC $CFLAGS $INCFLAGS -D WEIGHTS_DIR="${WEIGHTS_DIR}" -c firmware/${PROJECT}.cpp -o ${PROJECT}.o
 $CC $CFLAGS $INCFLAGS -D WEIGHTS_DIR="${WEIGHTS_DIR}" -c firmware/${PROJECT}_float.cpp -o ${PROJECT}_float.o
 $CC $CFLAGS $INCFLAGS -D WEIGHTS_DIR="${WEIGHTS_DIR}" -c ${PROJECT}_bridge.cpp -o ${PROJECT}_bridge.o
-$CC $CFLAGS $INCFLAGS -shared ${PROJECT}.o ${PROJECT}_float.o ${PROJECT}_bridge.o -o firmware/${PROJECT}-${LIB_STAMP}.so
+$CC $CFLAGS $INCFLAGS -shared ${PROJECT}.o ${PROJECT}_float.o ${PROJECT}_bridge.o -o firmware/${PROJECT}-${LIB_STAMP}.so -ldl
 
 rm -f *.o
 
