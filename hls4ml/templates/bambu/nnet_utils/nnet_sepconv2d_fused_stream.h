@@ -8,13 +8,11 @@
 
 namespace nnet {
 
-template <class data_T, class dw_res_T, typename CONFIG_T>
+template <class data_T, class dw_res_T, typename CONFIG_T, typename WEIGHT_T, typename BIAS_T>
 bool depthwise_compute_buffer_2d_local(const data_T &in_elem,
                                        ap_shift_reg<typename data_T::value_type, CONFIG_T::in_width>
                                            line_buffer[MAX(CONFIG_T::filt_height - 1, 1)][CONFIG_T::n_chan],
-                                       dw_res_T &dw_pack,
-                                       const typename CONFIG_T::weight_t weights[CONFIG_T::kernel_size * CONFIG_T::n_chan],
-                                       const typename CONFIG_T::bias_t biases[CONFIG_T::n_chan]) {
+                                       dw_res_T &dw_pack, WEIGHT_T *weights, BIAS_T *biases) {
     #pragma HLS inline
 
     const static int lShiftX = CONFIG_T::filt_width - 1;
@@ -63,10 +61,8 @@ bool depthwise_compute_buffer_2d_local(const data_T &in_elem,
     return output_ready;
 }
 
-template <class dw_res_T, class res_T, typename CONFIG_T>
-void pointwise_compute_local(const dw_res_T &dw_pack, res_T &res_pack,
-                             const typename CONFIG_T::weight_t weights[CONFIG_T::n_chan * CONFIG_T::n_filt],
-                             const typename CONFIG_T::bias_t biases[CONFIG_T::n_filt]) {
+template <class dw_res_T, class res_T, typename CONFIG_T, typename WEIGHT_T, typename BIAS_T>
+void pointwise_compute_local(const dw_res_T &dw_pack, res_T &res_pack, WEIGHT_T *weights, BIAS_T *biases) {
     #pragma HLS inline
 
     typename dw_res_T::value_type data[CONFIG_T::n_chan];
@@ -92,16 +88,10 @@ CastPointwiseResult:
     }
 }
 
-template <class data_T, class dw_res_T, class res_T, typename CONFIG_T>
-void separable_conv_2d_local_cl(
-    hls::stream<data_T> &data, hls::stream<res_T> &res,
-    const typename CONFIG_T::depthwise_config::weight_t
-        depthwise_weights[CONFIG_T::depthwise_config::filt_height * CONFIG_T::depthwise_config::filt_width *
-                          CONFIG_T::depthwise_config::n_chan],
-    const typename CONFIG_T::pointwise_config::weight_t
-        pointwise_weights[CONFIG_T::pointwise_config::n_chan * CONFIG_T::pointwise_config::n_filt],
-    const typename CONFIG_T::depthwise_config::bias_t depthwise_biases[CONFIG_T::depthwise_config::n_chan],
-    const typename CONFIG_T::pointwise_config::bias_t pointwise_biases[CONFIG_T::pointwise_config::n_filt]) {
+template <class data_T, class dw_res_T, class res_T, typename CONFIG_T, typename DW_WEIGHT_T, typename PW_WEIGHT_T,
+          typename DW_BIAS_T, typename PW_BIAS_T>
+void separable_conv_2d_local_cl(hls::stream<data_T> &data, hls::stream<res_T> &res, DW_WEIGHT_T *depthwise_weights,
+                                PW_WEIGHT_T *pointwise_weights, DW_BIAS_T *depthwise_biases, PW_BIAS_T *pointwise_biases) {
 
     static_assert(data_T::size == CONFIG_T::depthwise_config::n_chan, "local SepConv requires one pixel per input word");
     static_assert(CONFIG_T::depthwise_config::implementation == conv_implementation::linebuffer,
