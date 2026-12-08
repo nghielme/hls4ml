@@ -5,8 +5,8 @@ namespace nnet {
 
 template <class data_T, class res_T, typename CONFIG_T>
 void depthwise_product_latency(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                               typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                               typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                               const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                               const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
     //#pragma HLS INLINE
 
     typename CONFIG_T::accum_t mult[CONFIG_T::n_in];
@@ -58,8 +58,8 @@ Result:
 
 template <class data_T, class res_T, typename CONFIG_T>
 void depthwise_product_resource_rf_leq_nout(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                                            typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                                            typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                                            const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                                            const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
 
     const int nin = CONFIG_T::n_in;
     const int nout = CONFIG_T::n_out;
@@ -121,8 +121,8 @@ Result:
 
 template <class data_T, class res_T, typename CONFIG_T>
 void depthwise_product_resource_rf_gt_nout_rem0(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                                                typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                                                typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                                                const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                                                const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
 
     const int nin = CONFIG_T::n_in;
     const int nout = CONFIG_T::n_out;
@@ -193,8 +193,8 @@ Result:
 
 template <class data_T, class res_T, typename CONFIG_T>
 void depthwise_product_resource_gt_nout(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                                        typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                                        typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                                        const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                                        const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
 
     const int nin = CONFIG_T::n_in;
     const int nout = CONFIG_T::n_out;
@@ -268,8 +268,8 @@ template <class data_T, class res_T, typename CONFIG_T>
 class DepthwiseDenseLatency : public DepthwiseDenseKernel<data_T, res_T, CONFIG_T> {
   public:
     static void dense(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                      typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                      typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                      const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                      const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
         #pragma HLS inline
         depthwise_product_latency<data_T, res_T, CONFIG_T>(data, res, weights, biases);
     }
@@ -279,8 +279,8 @@ template <class data_T, class res_T, typename CONFIG_T>
 class DepthwiseDenseResource_rf_leq_nout : public DepthwiseDenseKernel<data_T, res_T, CONFIG_T> {
   public:
     static void dense(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                      typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                      typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                      const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                      const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
         #pragma HLS inline
         depthwise_product_resource_rf_leq_nout<data_T, res_T, CONFIG_T>(data, res, weights, biases);
     }
@@ -290,8 +290,8 @@ template <class data_T, class res_T, typename CONFIG_T>
 class DepthwiseDenseResource_rf_gt_nout_rem0 : public DepthwiseDenseKernel<data_T, res_T, CONFIG_T> {
   public:
     static void dense(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                      typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                      typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                      const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                      const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
         #pragma HLS inline
         depthwise_product_resource_rf_gt_nout_rem0<data_T, res_T, CONFIG_T>(data, res, weights, biases);
     }
@@ -301,8 +301,8 @@ template <class data_T, class res_T, typename CONFIG_T>
 class DepthwiseDenseResource_rf_gt_nout : public DepthwiseDenseKernel<data_T, res_T, CONFIG_T> {
   public:
     static void dense(data_T data[CONFIG_T::n_in], res_T res[CONFIG_T::n_out],
-                      typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
-                      typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
+                      const typename CONFIG_T::weight_t weights[CONFIG_T::n_in * CONFIG_T::n_out],
+                      const typename CONFIG_T::bias_t biases[CONFIG_T::n_out]) {
         #pragma HLS inline
         depthwise_product_resource_gt_nout<data_T, res_T, CONFIG_T>(data, res, weights, biases);
     }
