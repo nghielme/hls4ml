@@ -248,8 +248,15 @@ class BambuBackend(FPGABackend):
         ]
         bambu_types_flow = register_flow('specific_types', bambu_types, requires=[init_flow], backend=self.name)
 
+        sepconv_fusion_passes = ['bambu:fuse_depthwise_pointwise_2d']
+        sepconv_fusion_flow = register_flow(
+            'sepconv_fusion', sepconv_fusion_passes, requires=[bambu_types_flow], backend=self.name
+        )
+
         templates = self._get_layer_templates()
-        template_flow = register_flow('apply_templates', self._get_layer_templates, requires=[init_flow], backend=self.name)
+        template_flow = register_flow(
+            'apply_templates', self._get_layer_templates, requires=[sepconv_fusion_flow], backend=self.name
+        )
 
         writer_passes = ['make_stamp', 'bambu:write_hls']
         self._writer_flow = register_flow('write', writer_passes, requires=['bambu:ip'], backend=self.name)
@@ -272,6 +279,7 @@ class BambuBackend(FPGABackend):
             + quantization_passes
             + optimization_passes
             + bambu_types
+            + sepconv_fusion_passes
             + templates
             + writer_passes
             + fifo_depth_opt_passes
@@ -288,6 +296,7 @@ class BambuBackend(FPGABackend):
             quantization_flow,
             optimization_flow,
             bambu_types_flow,
+            sepconv_fusion_flow,
             template_flow,
         ]
 
